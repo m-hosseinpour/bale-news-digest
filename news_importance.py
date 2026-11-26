@@ -222,6 +222,10 @@ def _request_importance(cleaned_text: str, published_ms: int | None = None) -> M
             {"role": "user", "content": f"Text: {cleaned_text}\nAnswer:"},
         ],
         temperature=0.0,
+        # صریح false، نه خالی: ۹router نبودِ stream را «استریم» می‌خواند و پاسخ
+        # JSON زیر هدر event-stream را خالی می‌بیند؛ بعد مدل سالم combo را رد
+        # می‌کند و روی بک‌اند خراب می‌افتد.
+        stream=False,
     )
 
     if not response.choices:

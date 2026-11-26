@@ -106,6 +106,10 @@ def _request_summary(
         ],
         temperature=0.0,
         timeout=300,
+        # صریح false، نه خالی: ۹router نبودِ stream را «استریم» می‌خواند و پاسخ
+        # JSON زیر هدر event-stream را خالی می‌بیند؛ بعد مدل سالم combo را رد
+        # می‌کند و روی بک‌اند خراب می‌افتد.
+        stream=False,
     )
 
     if not response.choices:
