@@ -1,5 +1,6 @@
 from typing import NamedTuple
 
+import httpx
 from openai import OpenAI
 
 from config import OPEN_AI_BASE_URL, OPEN_AI_API_KEY
@@ -12,14 +13,29 @@ from config import OPEN_AI_BASE_URL, OPEN_AI_API_KEY
 LLM_USER_AGENT = "bale-news-digest/1.0"
 LLM_SESSION_ID = "ses_bale_news_digest"
 
-open_ai_client = OpenAI(
-    base_url=OPEN_AI_BASE_URL,
-    api_key=OPEN_AI_API_KEY,
-    default_headers={
-        "User-Agent": LLM_USER_AGENT,
-        "x-opencode-session": LLM_SESSION_ID,
-    },
-)
+
+def _build_open_ai_client() -> OpenAI:
+    """کلاینت مدل را می‌سازد، مستقل از پروکسی‌های محیط.
+
+    httpx هنگام ساخت هر کلاینت، هر ورودی NO_PROXY را به الگوی URL تبدیل می‌کند
+    و ورودی‌های CIDR آی‌پی‌وی‌شیش مثل fe80::/10 و fc00::/7 را با
+    InvalidURL: Invalid port: ':' رد می‌کند؛ ابزار پروکسی سیستم چنین فهرستی
+    می‌نویسد و آن‌وقت ساختن کلاینت — و با آن، کل برنامه — در همان import
+    می‌شکند. دروازهٔ پیش‌فرض همین ماشین است و به پروکسی نیاز ندارد؛ درخواست‌های
+    بله با requests می‌مانند و پروکسی محیط را می‌بینند.
+    """
+    return OpenAI(
+        base_url=OPEN_AI_BASE_URL,
+        api_key=OPEN_AI_API_KEY,
+        http_client=httpx.Client(trust_env=False),
+        default_headers={
+            "User-Agent": LLM_USER_AGENT,
+            "x-opencode-session": LLM_SESSION_ID,
+        },
+    )
+
+
+open_ai_client = _build_open_ai_client()
 
 
 class ModelAnswer(NamedTuple):
