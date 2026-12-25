@@ -38,6 +38,14 @@ def _build_open_ai_client() -> OpenAI:
 open_ai_client = _build_open_ai_client()
 
 
+class ModelUnavailableError(RuntimeError):
+    """تماس با خود سرویس مدل شکست خورد (شبکه، timeout یا پاسخ HTTP خطا).
+
+    پاسخ بی‌برچسب با RuntimeError معمولی برمی‌گردد و collector آن را fail-open
+    می‌کند؛ این نوع یعنی خود مدل در دسترس نیست و اجرا باید سریع متوقف شود.
+    """
+
+
 class ModelAnswer(NamedTuple):
     """پاسخ یک فراخوانی مدل: متن و علت پایان‌یافتنش."""
 

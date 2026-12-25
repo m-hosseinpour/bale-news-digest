@@ -15,7 +15,8 @@ from config import (
     PEER_ID,
 )
 from model import Importance, MediaItem, MediaKind, NewsPost
-from news_importance import ModelUnavailableError, judge_importance
+from news_importance import judge_importance
+from open_ai_client_provider import ModelUnavailableError
 
 API_URL = "https://api.ble.ir/api/v1/LoadHistory"
 PUBLIC_CHANNEL_URL = "https://ble.ir/s/{slug}"

@@ -3,7 +3,12 @@ import time
 
 from config import CHANNEL_SLUG, OPEN_AI_MODEL_NAME
 from model import MediaKind, NewsPost
-from open_ai_client_provider import ModelAnswer, describe_answer, open_ai_client
+from open_ai_client_provider import (
+    ModelAnswer,
+    ModelUnavailableError,
+    describe_answer,
+    open_ai_client,
+)
 from post_time import format_post_time
 
 # تعداد تلاش مجدد وقتی پاسخ مدل قابل استفاده نیست: یا خالی است (گیتوی پاسخ
@@ -131,22 +136,44 @@ def summarize_news_posts(
         return None
 
     try:
-        # خروجی خالی یا غیرفارسی قابل استفاده نیست؛ چند بار تلاش کن تا یک اجرا
-        # با یک پاسخ بد وسط کار نخوابد.
+        # خروجی خالی یا غیرفارسی قابل استفاده نیست و خطای انتقالی ممکن است
+        # گذرا باشد؛ چند بار تلاش کن تا یک اجرا با یک پاسخ بد یا تپق کوتاه
+        # وسط کار نخوابد.
         answer: ModelAnswer | None = None
+        last_error: Exception | None = None
 
         for attempt in range(MAX_BAD_RESPONSE_RETRIES + 1):
-            answer = _request_summary(news_text, media_kind, published_ms)
-            if answer.text is not None and _looks_persian(answer.text):
+            try:
+                answer = _request_summary(news_text, media_kind, published_ms)
+                last_error = None
+            except Exception as e:  # noqa: BLE001 — خطای مدل اینجا «تلاش ناموفق» است
+                last_error = e
+                answer = None
+
+            if (
+                answer is not None
+                and answer.text is not None
+                and _looks_persian(answer.text)
+            ):
                 return answer.text
+
             if attempt < MAX_BAD_RESPONSE_RETRIES:
-                reason = "خالی" if answer.text is None else "غیرفارسی"
+                if last_error is not None:
+                    reason = f"خطای {type(last_error).__name__}: {last_error}"
+                elif answer is None or answer.text is None:
+                    reason = "خالی"
+                else:
+                    reason = "غیرفارسی"
                 print(
                     f"⚠ پاسخ {reason} از مدل ({describe_answer(answer)}); تلاش دوباره "
                     f"({attempt + 1}/{MAX_BAD_RESPONSE_RETRIES})"
                 )
                 time.sleep(1)
 
+        if last_error is not None:
+            raise ModelUnavailableError(
+                f"تماس با مدل پس از چند تلاش ناموفق بود: {last_error}"
+            ) from last_error
         raise RuntimeError(
             "پاسخ هوش مصنوعی پس از چند تلاش قابل استفاده نبود "
             f"({describe_answer(answer)})"

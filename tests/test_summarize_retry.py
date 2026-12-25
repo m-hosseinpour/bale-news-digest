@@ -5,7 +5,7 @@ import pytest
 import news_summarizer
 from news_summarizer import _looks_persian, summarize_news_posts, summarize_single_post
 from model import NewsPost
-from open_ai_client_provider import ModelAnswer
+from open_ai_client_provider import ModelAnswer, ModelUnavailableError
 
 
 def _answer(text, finish_reason="stop"):
@@ -79,6 +79,40 @@ def test_persistent_non_persian_response_raises_after_retries(monkeypatch):
 
     # اجرا می‌شکند و پست در news_posts.json ذخیره نمی‌شود، پس در اجرای بعدی دوباره تلاش می‌شود.
     with pytest.raises(RuntimeError):
+        summarize_news_posts("یک خبر برای خلاصه‌سازی")
+
+    assert calls["n"] == news_summarizer.MAX_BAD_RESPONSE_RETRIES + 1
+
+
+def test_transport_error_is_retried_then_succeeds(monkeypatch):
+    monkeypatch.setattr(news_summarizer.time, "sleep", lambda _s: None)
+
+    calls = {"n": 0}
+
+    def flaky(_text, _media_kind=None, _published_ms=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise TimeoutError("گیتوی جواب نداد")
+        return _answer(PERSIAN_SUMMARY)
+
+    monkeypatch.setattr(news_summarizer, "_request_summary", flaky)
+
+    assert summarize_news_posts("یک خبر برای خلاصه‌سازی") == PERSIAN_SUMMARY
+    assert calls["n"] == 2
+
+
+def test_persistent_transport_error_raises_model_unavailable_after_retries(monkeypatch):
+    monkeypatch.setattr(news_summarizer.time, "sleep", lambda _s: None)
+
+    calls = {"n": 0}
+
+    def always_timeout(_text, _media_kind=None, _published_ms=None):
+        calls["n"] += 1
+        raise TimeoutError("گیتوی جواب نداد")
+
+    monkeypatch.setattr(news_summarizer, "_request_summary", always_timeout)
+
+    with pytest.raises(ModelUnavailableError):
         summarize_news_posts("یک خبر برای خلاصه‌سازی")
 
     assert calls["n"] == news_summarizer.MAX_BAD_RESPONSE_RETRIES + 1

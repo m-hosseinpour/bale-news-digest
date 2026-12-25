@@ -5,8 +5,8 @@ import news_importance
 import main
 import open_ai_client_provider
 from model import Importance, NewsPost
-from news_importance import ModelUnavailableError, _match_importance, judge_importance
-from open_ai_client_provider import ModelAnswer
+from news_importance import _match_importance, judge_importance
+from open_ai_client_provider import ModelAnswer, ModelUnavailableError
 from types import SimpleNamespace
 
 

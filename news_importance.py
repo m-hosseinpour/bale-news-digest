@@ -10,7 +10,12 @@ import time
 
 from config import OPEN_AI_MODEL_NAME
 from model import Importance
-from open_ai_client_provider import ModelAnswer, describe_answer, open_ai_client
+from open_ai_client_provider import (
+    ModelAnswer,
+    ModelUnavailableError,
+    describe_answer,
+    open_ai_client,
+)
 from post_time import format_post_time
 
 
@@ -35,14 +40,6 @@ EMOJI_PATTERN = re.compile(
 # تعداد تلاش مجدد وقتی پاسخ مدل قابل استفاده نیست: یا خالی است (گیتوی پاسخ
 # ۲۰۰ اما بدون choices می‌دهد) یا هیچ برچسب معتبری از فهرست در آن نیست.
 MAX_BAD_RESPONSE_RETRIES = 3
-
-
-class ModelUnavailableError(RuntimeError):
-    """تماس با خود سرویس مدل شکست خورد (شبکه، timeout یا پاسخ HTTP خطا).
-
-    پاسخ بی‌برچسب با RuntimeError معمولی برمی‌گردد و collector آن را fail-open
-    می‌کند؛ این نوع یعنی خود مدل در دسترس نیست و اجرا باید سریع متوقف شود.
-    """
 
 # این پرامپت دو چیز را از پیش پایین می‌آورد (تبلیغ همیشه trivial، خبر ورزشی
 # غیرمهم trivial) و دو دسته را از پیش بالا می‌برد (رویداد تازهٔ نبرد و بیانیهٔ
