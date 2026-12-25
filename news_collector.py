@@ -15,7 +15,7 @@ from config import (
     PEER_ID,
 )
 from model import Importance, MediaItem, MediaKind, NewsPost
-from news_importance import judge_importance
+from news_importance import ModelUnavailableError, judge_importance
 
 API_URL = "https://api.ble.ir/api/v1/LoadHistory"
 PUBLIC_CHANNEL_URL = "https://ble.ir/s/{slug}"
@@ -414,6 +414,11 @@ def fetch_new_posts(seen_sids: set[str]) -> Iterable[NewsPost]:
         importance: Importance | None = None
         try:
             judged = judge_importance(text, head.entry["date"])
+        except ModelUnavailableError as e:
+            # سرویس مدل در دسترس نیست؛ اجرا را همین‌جا با کد خطا تمام کن تا
+            # تایمر/پنل شکست را ببیند، نه اینکه برای هر پست تکرار شود.
+            print(f"⚠ خطا در سنجش اهمیت برای sid={sid}: {e}")
+            raise
         except Exception as e:
             # fail-open: بدون اهمیت هم پست فرستاده می‌شود.
             print(f"⚠ خطا در سنجش اهمیت برای sid={sid}: {e}")

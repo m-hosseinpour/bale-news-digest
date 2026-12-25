@@ -5,7 +5,7 @@ import news_importance
 import main
 import open_ai_client_provider
 from model import Importance, NewsPost
-from news_importance import _match_importance, judge_importance
+from news_importance import ModelUnavailableError, _match_importance, judge_importance
 from open_ai_client_provider import ModelAnswer
 from types import SimpleNamespace
 
@@ -183,11 +183,11 @@ def test_importance_persistent_transport_error_raises_after_retries(monkeypatch)
 
     monkeypatch.setattr(news_importance, "_request_importance", always_timeout)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ModelUnavailableError):
         judge_importance("خبری برای سنجش اهمیت")
 
-    # ۴ تلاش پشت سر هم، بعد شکست — و collector آن را به fail-open (ارسال)
-    # تبدیل می‌کند.
+    # ۴ تلاش پشت سر هم، بعد شکست؛ collector این نوع را fail-open نمی‌کند و
+    # اجرا را سریع با خطا متوقف می‌کند.
     assert calls["n"] == news_importance.MAX_BAD_RESPONSE_RETRIES + 1
 
 
@@ -396,7 +396,7 @@ def test_collector_marks_content_free_post_trivial(monkeypatch):
 
 def test_collector_importance_failure_is_fail_open(monkeypatch):
     def boom(_text, _published_ms=None):
-        raise RuntimeError("گیتوی خراب است")
+        raise RuntimeError("پاسخ بی‌برچسب از مدل")
 
     monkeypatch.setattr(news_collector, "judge_importance", boom)
 
@@ -404,3 +404,15 @@ def test_collector_importance_failure_is_fail_open(monkeypatch):
 
     # پست با importance=None ذخیره می‌شود و در main فرستاده خواهد شد.
     assert posts[0].importance is None
+
+
+def test_collector_model_unavailable_aborts_the_run(monkeypatch):
+    """وقتی خود سرویس مدل خطا می‌دهد، اجرا نباید پست‌ها را fail-open کند."""
+
+    def down(_text, _published_ms=None):
+        raise ModelUnavailableError("تماس با مدل ناموفق بود")
+
+    monkeypatch.setattr(news_collector, "judge_importance", down)
+
+    with pytest.raises(ModelUnavailableError):
+        _collect(monkeypatch, [_entry("1", 2000, "خبر مهم")])

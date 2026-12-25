@@ -36,6 +36,14 @@ EMOJI_PATTERN = re.compile(
 # ۲۰۰ اما بدون choices می‌دهد) یا هیچ برچسب معتبری از فهرست در آن نیست.
 MAX_BAD_RESPONSE_RETRIES = 3
 
+
+class ModelUnavailableError(RuntimeError):
+    """تماس با خود سرویس مدل شکست خورد (شبکه، timeout یا پاسخ HTTP خطا).
+
+    پاسخ بی‌برچسب با RuntimeError معمولی برمی‌گردد و collector آن را fail-open
+    می‌کند؛ این نوع یعنی خود مدل در دسترس نیست و اجرا باید سریع متوقف شود.
+    """
+
 # این پرامپت دو چیز را از پیش پایین می‌آورد (تبلیغ همیشه trivial، خبر ورزشی
 # غیرمهم trivial) و دو دسته را از پیش بالا می‌برد (رویداد تازهٔ نبرد و بیانیهٔ
 # مقام ارشد دربارهٔ جنگ در ایران و منطقه همیشه major؛ تیتر بزرگ جهانی هم major)
@@ -271,8 +279,10 @@ def judge_importance(news_text: str, published_ms: int | None = None) -> Importa
 
     پاسخ خالی/بی‌برچسب و **خطای انتقالی** (timeout، قطع اتصال) هر دو تلاش
     مجدد می‌گیرند: پاسخ بد یعنی مدل از نقش خارج شده، و تپق شبکه‌ای هم نباید
-    همان لحظه به fail-open (ارسال) برسد. بعد از تمام‌شدن تلاش‌ها استثنا
-    می‌دهد و تصمیم «فرستادن یا نه» با فراخوان‌کننده است.
+    همان لحظه به fail-open (ارسال) برسد. اگر همهٔ تلاش‌ها خطای انتقالی/HTTP
+    باشد `ModelUnavailableError` می‌دهد تا کل اجرا سریع متوقف شود؛ پاسخ
+    بی‌برچسب همچنان `RuntimeError` معمولی است تا collector بتواند fail-open
+    کند.
     """
     cleaned_text = _clean_text(news_text.strip())
 
@@ -309,7 +319,9 @@ def judge_importance(news_text: str, published_ms: int | None = None) -> Importa
                 time.sleep(1)
 
         if last_error is not None:
-            raise RuntimeError(f"تماس با مدل پس از چند تلاش ناموفق بود: {last_error}")
+            raise ModelUnavailableError(
+                f"تماس با مدل پس از چند تلاش ناموفق بود: {last_error}"
+            ) from last_error
         raise RuntimeError(
             "مدل پس از چند تلاش اهمیت معتبری برنگرداند "
             f"({describe_answer(last_answer)})"

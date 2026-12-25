@@ -9,3 +9,4 @@ __pycache__
 news_posts.json
 measurements
 .pytest_cache
+/data/

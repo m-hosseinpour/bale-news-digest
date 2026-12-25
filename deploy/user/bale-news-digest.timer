@@ -4,11 +4,13 @@
 ;   systemctl --user enable --now bale-news-digest.timer
 
 [Unit]
-Description=Run bale-news-digest every X minutes
+Description=Run bale-news-digest 15 minutes after the previous run ends
 
 [Timer]
-OnCalendar=*:0/15
-Persistent=true
+# Relative to the previous run's end, not the calendar: a failed or long run
+# never queues a start that masks the failure the instant it exits.
+OnBootSec=1min
+OnUnitInactiveSec=15min
 RandomizedDelaySec=2m
 
 [Install]

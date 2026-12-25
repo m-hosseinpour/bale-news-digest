@@ -89,6 +89,10 @@ MAX_STORED_POSTS = _env_int("MAX_STORED_POSTS", 5000)
 HISTORY_PAGE_SLEEP = _env_float("HISTORY_PAGE_SLEEP", 0.3)
 HTTP_TIMEOUT = _env_int("HTTP_TIMEOUT", 30)
 
+# آخرین نتیجهٔ اجرا اینجا نوشته می‌شود تا داشبورد شکست را حتی وقتی اجرای
+# بعدی شروع شده ببیند. خالی یعنی نوشتن وضعیت خاموش است.
+RUN_STATUS_PATH = os.getenv("RUN_STATUS_PATH", "data/last_run.json")
+
 BALE_BOT_TOKEN = os.getenv("BALE_BOT_TOKEN")
 
 _raw_chat_id = os.getenv("BALE_BOT_CHAT_ID")
